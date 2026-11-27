@@ -135,6 +135,64 @@
   });
 
   /**
+   * Scroll to the section named in the URL hash (e.g. index.html#projects).
+   * The certificate grid above Projects changes height when its images load
+   * and isotope re-lays it out, so we re-align after that layout as well,
+   * until the user starts scrolling themselves.
+   */
+  let hashTarget = null;
+  try {
+    hashTarget = window.location.hash ? document.querySelector(window.location.hash) : null;
+  } catch (err) {
+    hashTarget = null; // hash is not a valid CSS selector
+  }
+  let hashScrollPending = !!hashTarget;
+
+  function scrollToHashTarget() {
+    if (!hashScrollPending) return;
+    const marginTop = parseInt(getComputedStyle(hashTarget).scrollMarginTop) || 0;
+    window.scrollTo({
+      top: hashTarget.getBoundingClientRect().top + window.scrollY - marginTop,
+      behavior: 'smooth'
+    });
+  }
+
+  if (hashScrollPending) {
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(evt => {
+      window.addEventListener(evt, () => { hashScrollPending = false; }, { passive: true });
+    });
+    window.addEventListener('load', () => {
+      setTimeout(scrollToHashTarget, 100);
+      // Stop auto-correcting once the page has settled.
+      setTimeout(() => { hashScrollPending = false; }, 2500);
+    });
+  }
+
+  /**
+   * Project pages: the "BACK" logo (class back-to-projects) links to
+   * index.html#projects. If the visitor came straight from the index page,
+   * go back in history instead so the browser restores the exact scroll position.
+   */
+  document.querySelectorAll('.back-to-projects').forEach(link => {
+    link.addEventListener('click', (e) => {
+      // In-page links (#details, #features...) added history entries; just follow the link.
+      if (window.location.hash || window.history.length < 2) return;
+      let ref;
+      try {
+        ref = new URL(document.referrer);
+      } catch (err) {
+        return; // no referrer (direct visit / shared link)
+      }
+      const indexPath = new URL('index.html', window.location.href).pathname;
+      const rootPath = new URL('./', window.location.href).pathname;
+      if (ref.origin === window.location.origin && (ref.pathname === indexPath || ref.pathname === rootPath)) {
+        e.preventDefault();
+        window.history.back();
+      }
+    });
+  });
+
+  /**
    * Init isotope layout and filters
    */
   document.querySelectorAll('.isotope-layout').forEach(function(isotopeItem) {
@@ -159,6 +217,7 @@
     // the Projects section down. Tell AOS so its scroll triggers stay correct.
     initIsotope.on('layoutComplete', function() {
       AOS.refresh();
+      scrollToHashTarget();
     });
 
     imagesLoaded(
@@ -193,24 +252,6 @@
    * Initiate Pure Counter
    */
   new PureCounter();
-
-  /**
-   * Correct scrolling position upon page load for URLs containing hash links.
-   */
-  window.addEventListener('load', function(e) {
-    if (window.location.hash) {
-      if (document.querySelector(window.location.hash)) {
-        setTimeout(() => {
-          let section = document.querySelector(window.location.hash);
-          let scrollMarginTop = getComputedStyle(section).scrollMarginTop;
-          window.scrollTo({
-            top: section.offsetTop - parseInt(scrollMarginTop),
-            behavior: 'smooth'
-          });
-        }, 100);
-      }
-    }
-  });
 
   /**
    * Navmenu Scrollspy
