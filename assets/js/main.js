@@ -102,7 +102,11 @@
       mirror: false
     });
   }
-  window.addEventListener('load', aosInit);
+  // Start animations as soon as the HTML is ready instead of waiting for every
+  // certificate image to download (which hid the Projects cards on first visit).
+  aosInit();
+  // Recalculate animation trigger positions once everything has loaded.
+  window.addEventListener('load', () => AOS.refresh());
 
   /**
    * Init swiper sliders
@@ -150,7 +154,13 @@
         sortBy: sort
       }
     );
-  
+
+    // The certificate grid changes height when its images arrive, which moves
+    // the Projects section down. Tell AOS so its scroll triggers stay correct.
+    initIsotope.on('layoutComplete', function() {
+      AOS.refresh();
+    });
+
     imagesLoaded(
       isotopeItem.querySelector('.isotope-container'),
       function() {
